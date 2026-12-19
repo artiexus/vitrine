@@ -1,0 +1,63 @@
+<!-- Vitrine single-file shell. make_standalone.html inserts this block into viewer.html, just before </body>,
+     turns viewer.html's main module script into plain text, and fills the payload. Do not open this file on its own. -->
+<script type="application/json" id="libmap">["lib/build/three.module.js", "lib/examples/jsm/controls/OrbitControls.js", "lib/examples/jsm/curves/NURBSCurve.js", "lib/examples/jsm/curves/NURBSUtils.js", "lib/examples/jsm/libs/fflate.module.js", "lib/examples/jsm/loaders/FBXLoader.js", "lib/examples/jsm/loaders/RGBELoader.js"]</script>
+<script type="application/octet-stream" id="payload" data-enc="0"><!--PAYLOAD--></script>
+<div id="lock" style="display:none;position:fixed;inset:0;z-index:50;background:#0e1014;color:#e6e8ec;font:14px system-ui,Segoe UI,sans-serif;align-items:center;justify-content:center">
+  <form id="lockform" style="width:320px;padding:28px;border:1px solid #2a2f3a;border-radius:10px;background:#151821">
+    <div style="font-weight:600;font-size:16px;margin-bottom:6px"><!--TITLE--></div>
+    <div style="color:#9aa3b2;margin-bottom:16px">This model is password protected.</div>
+    <input id="lockpw" type="password" autocomplete="current-password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:6px;border:1px solid #2a2f3a;background:#0e1014;color:#e6e8ec;font:inherit">
+    <button type="submit" style="margin-top:12px;width:100%;padding:9px;border-radius:6px;border:1px solid #3d6fd6;background:#2a4f9e;color:#fff;font:inherit;cursor:pointer">Open</button>
+    <div id="lockmsg" style="margin-top:10px;min-height:18px;color:#e58a8a;font-size:12.5px"></div>
+  </form>
+</div>
+<script>
+(function () {
+  var LIBMAP = {"lib/build/three.module.js": "three", "lib/examples/jsm/controls/OrbitControls.js": "three/addons/controls/OrbitControls.js", "lib/examples/jsm/loaders/FBXLoader.js": "three/addons/loaders/FBXLoader.js", "lib/examples/jsm/loaders/RGBELoader.js": "three/addons/loaders/RGBELoader.js", "lib/examples/jsm/libs/fflate.module.js": "vitrine/fflate", "lib/examples/jsm/curves/NURBSCurve.js": "vitrine/NURBSCurve", "lib/examples/jsm/curves/NURBSUtils.js": "vitrine/NURBSUtils"},
+      RELMAP = {"'../libs/fflate.module.js'": "'vitrine/fflate'", "'../curves/NURBSCurve.js'": "'vitrine/NURBSCurve'", "'../curves/NURBSUtils.js'": "'vitrine/NURBSUtils'"};
+  var el = document.getElementById('payload');
+  function b64(s) { var b = atob(s), n = b.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = b.charCodeAt(i); return u; }
+  function fail(msg) {
+    var e = document.getElementById('err'); if (!e) return;
+    e.querySelector('h3').textContent = 'The viewer could not start';
+    var ps = e.querySelectorAll('p');
+    ps[0].textContent = 'This page needs a current browser (Chrome, Edge, Firefox or Safari) with JavaScript and WebGL enabled.';
+    for (var i = 1; i < ps.length - 1; i++) ps[i].style.display = 'none';
+    e.style.display = 'flex'; document.getElementById('errmsg').textContent = msg;
+  }
+  window.addEventListener('error', function (ev) { if (!window.__ready) fail(String(ev.message || ev)); });
+  function start(pack) {
+    var dv = new DataView(pack.buffer, pack.byteOffset, pack.byteLength), p = 0, files = {}, td = new TextDecoder();
+    while (p < pack.byteLength) {
+      var nl = dv.getUint32(p, true); p += 4; var name = td.decode(pack.subarray(p, p + nl)); p += nl;
+      var dl = dv.getUint32(p, true); p += 4; files[name] = pack.subarray(p, p + dl); p += dl;
+    }
+    var assets = {}, imports = {};
+    Object.keys(files).forEach(function (name) {
+      if (LIBMAP[name]) {
+        var src = td.decode(files[name]);
+        Object.keys(RELMAP).forEach(function (k) { src = src.split(k).join(RELMAP[k]); });
+        imports[LIBMAP[name]] = URL.createObjectURL(new Blob([src], {type: 'text/javascript'}));
+      } else assets[name] = URL.createObjectURL(new Blob([files[name]], {type: /\.json$/.test(name) ? 'application/json' : /\.jpe?g$/.test(name) ? 'image/jpeg' : /\.png$/.test(name) ? 'image/png' : 'application/octet-stream'}));
+    });
+    window.__asset = function (name) { if (!assets[name]) throw new Error('not in this file: ' + name); return assets[name]; };
+    var im = document.createElement('script'); im.type = 'importmap'; im.textContent = JSON.stringify({imports: imports}); document.head.appendChild(im);
+    var m = document.createElement('script'); m.type = 'module'; m.textContent = document.getElementById('main').textContent; document.body.appendChild(m);
+  }
+  if (!el || !el.textContent.trim() || el.textContent.indexOf('<!--') >= 0) { fail('This file has no model packed in it: build it with make_standalone.html.'); return; }
+  if (el.dataset.enc !== '1') { start(b64(el.textContent)); return; }
+  var lock = document.getElementById('lock'), msg = document.getElementById('lockmsg'), pw = document.getElementById('lockpw');
+  lock.style.display = 'flex'; pw.focus();
+  if (!(window.crypto && crypto.subtle)) { msg.textContent = 'This page must be opened over https:// (or from a file on your computer) to unlock.'; return; }
+  document.getElementById('lockform').addEventListener('submit', function (ev) {
+    ev.preventDefault(); msg.style.color = '#9aa3b2'; msg.textContent = 'Unlocking…';
+    var enc = new TextEncoder();
+    crypto.subtle.importKey('raw', enc.encode(pw.value), 'PBKDF2', false, ['deriveKey']).then(function (k) {
+      return crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64(el.dataset.salt), iterations: +el.dataset.iter, hash: 'SHA-256'}, k, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+    }).then(function (key) {
+      return crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(el.dataset.iv)}, key, b64(el.textContent));
+    }).then(function (plain) { lock.style.display = 'none'; pw.value = ''; start(new Uint8Array(plain)); },
+            function () { msg.style.color = '#e58a8a'; msg.textContent = 'Wrong password.'; pw.select(); });
+  });
+})();
+</script>

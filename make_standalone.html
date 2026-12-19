@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrine – build the single-file viewer</title>
+<style>
+  :root { color-scheme: dark; --bg:#0e1014; --panel:#151821; --line:#2a2f3a; --text:#e6e8ec; --muted:#9aa3b2; --accent:#77a8e3; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14.5px/1.55 system-ui,"Segoe UI",sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:40px 24px 60px; }
+  h1 { font-size:21px; margin:0 0 6px; }
+  p.lead { color:var(--muted); margin:0 0 26px; }
+  .step { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:14px; }
+  .step h2 { font-size:14px; margin:0 0 10px; letter-spacing:.02em; }
+  .step h2 span { color:var(--accent); margin-right:8px; }
+  label { display:block; color:var(--muted); font-size:13px; margin:10px 0 4px; }
+  input[type=password], input[type=text] { width:100%; box-sizing:border-box; padding:9px 10px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  button { padding:9px 16px; border-radius:6px; border:1px solid #3d6fd6; background:#2a4f9e; color:#fff; font:inherit; cursor:pointer; }
+  button.plain { border-color:var(--line); background:transparent; color:var(--text); }
+  button:disabled { opacity:.45; cursor:default; }
+  .hint { color:var(--muted); font-size:12.5px; margin-top:8px; }
+  #files { color:var(--muted); font-size:13px; margin-top:10px; white-space:pre-wrap; }
+  #log { font-size:13px; margin-top:12px; min-height:20px; }
+  .ok { color:#8fd19e; } .bad { color:#e58a8a; }
+  .swap { display:flex; align-items:center; gap:10px; padding:7px 0; border-top:1px solid var(--line); font-size:13.5px; }
+  .swap:first-child { border-top:0; }
+  .swap .nm { flex:1; }
+  .swap .f { color:var(--muted); font-size:12.5px; }
+  .swap .f.new { color:#8fd19e; }
+  .swap button { padding:5px 11px; font-size:13px; }
+  code { background:#0b0d11; border:1px solid var(--line); border-radius:4px; padding:1px 5px; font-size:12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Build the single-file viewer</h1>
+  <p class="lead">Packs the viewer and its FBX models into one HTML file that opens anywhere – by double click, from e-mail or from a web server – with an optional password. Everything happens in this browser; nothing is uploaded.</p>
+
+  <div class="step">
+    <h2><span>1</span>Choose the viewer folder</h2>
+    <button id="pick" class="plain">Choose the <b>viewer</b> folder…</button>
+    <input id="dir" type="file" webkitdirectory multiple hidden>
+    <div class="hint">The folder this page is in: it holds <code>viewer.html</code>, <code>config.json</code>, <code>parts</code>, <code>lib</code> and <code>standalone_shell.html</code>. The browser will ask to confirm “upload” – the files stay on this computer.</div>
+    <div id="files"></div>
+  </div>
+
+  <div class="step">
+    <h2><span>2</span>Replace models (optional)</h2>
+    <div id="swaps" class="hint" style="margin-top:0">Choose the viewer folder first.</div>
+    <div class="hint">Pick an FBX to use in place of the one in <code>parts</code> (the folder itself is not changed). Export them all from the same scene without moving anything: the viewer puts each one at the origin, so they line up as they do in that scene. Units are read from the FBX (mm, cm, m or inches all work).</div>
+  </div>
+
+  <div class="step">
+    <h2><span>3</span>Password (optional)</h2>
+    <label for="pw1">Password – leave empty for an unprotected file</label>
+    <input id="pw1" type="password" autocomplete="new-password">
+    <label for="pw2">Repeat the password</label>
+    <input id="pw2" type="password" autocomplete="new-password">
+    <div class="hint">With a password the model is encrypted inside the file (AES-256-GCM, key from PBKDF2-SHA-256 with 600,000 rounds); without the password the file shows only the password box. Use a long password: anyone who has the file can try guesses offline. A protected file must be opened over <code>https://</code> or from a disk, not plain <code>http://</code>.</div>
+  </div>
+
+  <div class="step">
+    <h2><span>4</span>Build</h2>
+    <label for="name">File name</label>
+    <input id="name" type="text" value="index.html">
+    <div class="hint">Name it <code>index.html</code> to put it on a web server (visitors then open the folder address), or anything else to send it as a file.</div>
+    <div style="margin-top:14px"><button id="build" disabled>Build and download</button></div>
+    <div id="log"></div>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var files = null;                                  // relative path -> File
+  var swaps = {};                                    // parts/<file> -> File chosen to replace it
+  var log = function (t, c) { $('#log').textContent = t; $('#log').className = c || ''; };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); };
+  $('#pick').onclick = function () { $('#dir').click(); };
+  $('#dir').onchange = function () {
+    files = {};
+    Array.prototype.forEach.call(this.files, function (f) {
+      var p = (f.webkitRelativePath || f.name).split('/'); p.shift(); files[p.join('/')] = f;
+    });
+    var need = ['viewer.html', 'standalone_shell.html', 'config.json'].filter(function (n) { return !files[n]; });
+    if (need.length) { $('#files').textContent = 'Not the viewer folder: missing ' + need.join(', '); $('#files').className = 'bad'; $('#build').disabled = true; return; }
+    var n = Object.keys(files).filter(function (k) { return k.indexOf('parts/') === 0; }).length;
+    $('#files').className = ''; $('#files').textContent = Object.keys(files).length + ' files found, ' + n + ' in parts/';
+    $('#build').disabled = false; log('');
+    swaps = {};
+    files['config.json'].text().then(function (t) { listSwaps(JSON.parse(t)); }, function (e) { $('#swaps').textContent = 'config.json could not be read: ' + e; });
+  };
+  function swapRow(part, label) {
+    var path = 'parts/' + part.file, row = document.createElement('div'), inp = document.createElement('input');
+    row.className = 'swap';
+    row.innerHTML = '<span class="nm"></span><span class="f"></span><button class="plain">Replace…</button>';
+    row.querySelector('.nm').textContent = label;
+    var f = row.querySelector('.f'), btn = row.querySelector('button');
+    function paint() {
+      var have = files && files[path];
+      f.textContent = swaps[path] ? swaps[path].name : have ? part.file : 'none (optional)'; f.className = 'f' + (swaps[path] ? ' new' : '');
+      btn.textContent = swaps[path] ? 'Undo' : have ? 'Replace…' : 'Add…';
+    }
+    inp.type = 'file'; inp.accept = '.fbx'; inp.hidden = true;
+    inp.onchange = function () { if (inp.files[0]) { swaps[path] = inp.files[0]; paint(); } inp.value = ''; };
+    btn.onclick = function () { if (swaps[path]) { delete swaps[path]; paint(); } else inp.click(); };
+    row.appendChild(inp); paint();
+    return row;
+  }
+  function listSwaps(cfg) {
+    var host = $('#swaps'); host.textContent = ''; host.className = '';
+    Object.keys(cfg.parts).forEach(function (k) { host.appendChild(swapRow(cfg.parts[k], cfg.parts[k].label || k)); });
+  }
+  function b64(u8) { var s = '', CH = 0x8000; for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
+  function read(name, text) {
+    if (swaps[name]) return swaps[name].arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    if (!files[name]) throw new Error('missing in the folder: ' + name);
+    return text ? files[name].text() : files[name].arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  // viewer.html + standalone_shell.html -> one page: the import map goes (the shell makes its own from the packed
+  // libraries), the main module becomes plain text that the shell starts once the files are unpacked.
+  function assemble(viewer, shell, cfg) {
+    var main = '<script type="module" id="main">';
+    if (viewer.indexOf(main) < 0) throw new Error('viewer.html has no <script type="module" id="main">');
+    viewer = viewer.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '').replace(main, '<script type="text/plain" id="main">');
+    shell = shell.replace(/^\s*<!--[\s\S]*?-->\s*/, '').replace('<!--TITLE-->', esc(cfg.title || 'Vitrine'));
+    var at = viewer.lastIndexOf('</body>');
+    if (at < 0) throw new Error('viewer.html has no </body>');
+    return viewer.slice(0, at) + shell + viewer.slice(at);
+  }
+  $('#build').onclick = async function () {
+    try {
+      var pw = $('#pw1').value;
+      if (pw !== $('#pw2').value) { log('The two passwords are not the same.', 'bad'); return; }
+      if (pw && pw.length < 8) { log('Use at least 8 characters (longer is better).', 'bad'); return; }
+      if (pw && !(window.crypto && crypto.subtle)) { log('This browser cannot encrypt here. Open this page from the disk or over https.', 'bad'); return; }
+      $('#build').disabled = true; log('Reading files…');
+      var cfg = JSON.parse(await read('config.json', true));
+      var tpl = assemble(await read('viewer.html', true), await read('standalone_shell.html', true), cfg);
+      var maps = [];
+      Object.keys(cfg.materials || {}).forEach(function (k) { var m = cfg.materials[k].maps || {}; Object.keys(m).forEach(function (j) { if (files[m[j]] && maps.indexOf(m[j]) < 0) maps.push(m[j]); }); });
+      var libs = JSON.parse(tpl.split('<script type="application/json" id="libmap">')[1].split('</' + 'script>')[0]);
+      var parts = Object.keys(cfg.parts).filter(function (k) { var n = 'parts/' + cfg.parts[k].file; return !cfg.parts[k].optional || files[n] || swaps[n]; })
+        .map(function (k) { return 'parts/' + cfg.parts[k].file; });
+      var names = libs.concat(['config.json'], parts, cfg.environment ? [cfg.environment] : [], maps);
+      var chunks = [], total = 0, enc = new TextEncoder();
+      for (var i = 0; i < names.length; i++) {
+        var data = await read(names[i]), nb = enc.encode(names[i]), head = new Uint8Array(8 + nb.length), dv = new DataView(head.buffer);
+        dv.setUint32(0, nb.length, true); head.set(nb, 4); dv.setUint32(4 + nb.length, data.length, true);
+        chunks.push(head, data); total += head.length + data.length;
+      }
+      var pack = new Uint8Array(total), p = 0;
+      chunks.forEach(function (c) { pack.set(c, p); p += c.length; });
+      var attrs = 'data-enc="0"', body = pack;
+      if (pw) {
+        log('Encrypting…');
+        var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), iter = 600000;
+        var k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+        var key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256'}, k, {name: 'AES-GCM', length: 256}, false, ['encrypt']);
+        body = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, key, pack));
+        attrs = 'data-enc="1" data-salt="' + b64(salt) + '" data-iv="' + b64(iv) + '" data-iter="' + iter + '"';
+      }
+      var marker = 'id="payload" data-enc="0"><!--PAYLOAD-->';
+      if (tpl.indexOf(marker) < 0) throw new Error('standalone_shell.html is not the expected shell');
+      var page = tpl.replace(marker, function () { return 'id="payload" ' + attrs + '>' + b64(body); });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([page], {type: 'text/html'}));
+      a.download = ($('#name').value || 'index.html').replace(/[\\/:*?"<>|]/g, '_');
+      document.body.appendChild(a); a.click(); a.remove();
+      $('#pw1').value = $('#pw2').value = '';
+      log('Done: ' + a.download + ' (' + (page.length / 1e6).toFixed(1) + ' MB, ' + names.length + ' files packed' + (Object.keys(swaps).length ? ', ' + Object.keys(swaps).length + ' replaced' : '') + (pw ? ', password protected' : ', no password') + '). It is in your Downloads folder.', 'ok');
+    } catch (e) { log(String(e && e.message || e), 'bad'); }
+    $('#build').disabled = false;
+  };
+})();
+</script>
+</body>
+</html>

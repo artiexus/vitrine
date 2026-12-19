@@ -1,0 +1,49 @@
+{
+ "_help": "See README.md. Every FBX in parts/ is placed at the origin, so export them all from one scene without moving anything. 'choices' become the buttons in the sidebar: each option lists the parts it shows. 'always' parts show with every choice. Materials are matched by NAME: colour (linear RGB 0-1), metalness and roughness come from here, not from the FBX.",
+ "title": "Park Bench (sample)",
+ "subtitle": "Vitrine sample model. Replace the files in parts/ with your own.",
+ "environment": "env.hdr",
+ "exposure": 0.5,
+ "envIntensity": 1.27,
+ "grade": 0,
+ "unitScale": 1.0,
+ "choices": [
+  {
+   "id": "seat",
+   "label": "Seat",
+   "reframe": false,
+   "default": "slats",
+   "options": [
+    {"id": "slats", "label": "Slats", "note": "Teak", "parts": ["seat_slats"]},
+    {"id": "solid", "label": "Solid", "note": "Steel", "parts": ["seat_solid"]}
+   ]
+  },
+  {
+   "id": "arms",
+   "label": "Armrests",
+   "default": "ends",
+   "options": [
+    {"id": "none", "label": "None", "parts": []},
+    {"id": "ends", "label": "Ends", "parts": ["arms_ends"]},
+    {"id": "all", "label": "Ends + centre", "parts": ["arms_ends", "arms_centre"]}
+   ]
+  }
+ ],
+ "always": ["pad", "frame"],
+ "parts": {
+  "pad":         {"file": "pad.fbx",         "label": "Concrete pad"},
+  "frame":       {"file": "frame.fbx",       "label": "Frame"},
+  "seat_slats":  {"file": "seat_slats.fbx",  "label": "Seat: slats"},
+  "seat_solid":  {"file": "seat_solid.fbx",  "label": "Seat: solid"},
+  "arms_ends":   {"file": "arms_ends.fbx",   "label": "Armrests at the ends"},
+  "arms_centre": {"file": "arms_centre.fbx", "label": "Centre armrest"}
+ },
+ "materials": {
+  "Steel_Black": {"color": [0.02, 0.02, 0.022], "metalness": 0.6, "roughness": 0.42},
+  "Steel_Green": {"color": [0.03, 0.10, 0.05], "metalness": 0.55, "roughness": 0.38},
+  "Wood_Teak":   {"color": [0.30, 0.13, 0.05], "metalness": 0.0, "roughness": 0.62},
+  "Concrete":    {"color": [0.20, 0.20, 0.19], "metalness": 0.0, "roughness": 0.92},
+  "Glass":       {"color": [0.9, 0.95, 1.0], "metalness": 0.0, "roughness": 0.05, "opacity": 0.35},
+  "Light":       {"color": [1.0, 0.93, 0.78], "metalness": 0.0, "roughness": 0.5, "emissive": [1.0, 0.93, 0.78], "emissiveIntensity": 1.4}
+ }
+}

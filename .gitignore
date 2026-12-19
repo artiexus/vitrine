@@ -1,0 +1,7 @@
+# built single-file viewers (make them with make_standalone.html; don't commit models you can't share)
+*.standalone.html
+dist/
+__pycache__/
+*.blend1
+.DS_Store
+Thumbs.db

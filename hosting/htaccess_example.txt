@@ -1,0 +1,23 @@
+Password-protecting the hosted viewer folder on an Apache web server
+====================================================================
+
+1. Create the password file (once, on any computer with Apache's tools, or with your host's "htpasswd generator"):
+
+       htpasswd -c -B .htpasswd viewer
+
+   It asks for the password and writes a file .htpasswd holding the user name "viewer" and the hashed password.
+   Put .htpasswd on the server OUTSIDE the web folders if you can (e.g. /home/youraccount/.htpasswd).
+
+2. Create a file named  .htaccess  inside the uploaded viewer folder with these four lines
+   (change the path to where you put .htpasswd - it must be the full server path):
+
+       AuthType Basic
+       AuthName "Model viewer"
+       AuthUserFile /home/youraccount/.htpasswd
+       Require valid-user
+
+3. Open the viewer address: the browser asks for user name and password.
+
+Use https:// for the site, otherwise the password crosses the network unprotected.
+If the server ignores .htaccess (nginx, IIS, some shared hosts), use the host's own "password protect directory"
+setting, or use the single protected file from make_standalone.html instead.

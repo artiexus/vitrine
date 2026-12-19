@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Vitrine</title>
+<style>
+:root{--bg:#0e1014;--panel:#161920;--panel2:#1b1f28;--line:#272c38;--text:#d9dde5;--muted:#8a92a3;--acc:#7fb0ff;--warn:#e3b55a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+#side{position:fixed;inset:0 auto 0 0;width:390px;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:22px 24px 30px}
+#stage{position:fixed;inset:0 0 0 390px}
+canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+h1{font-size:16px;margin:0 0 6px}
+#subtitle{color:var(--muted);margin:0}
+h2{font-size:14px;letter-spacing:.07em;text-transform:uppercase;color:var(--text);margin:24px 0 10px;font-weight:700}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;cursor:pointer}
+button:hover{border-color:#3a4254}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;padding:10px 6px;line-height:1.2;font-size:17px;font-weight:700}
+.seg button small{display:block;color:var(--muted);font-size:14px;font-weight:500;margin-top:3px}
+.seg button.on{border-color:var(--acc);background:#1d2636}
+.nav{list-style:none;margin:0;padding:0;font-size:14px}
+.nav li{display:flex;align-items:center;gap:14px;padding:7px 0}
+.nav svg{flex:none;width:50px;height:40px;fill:none;stroke:#c3c9d4;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.nav svg .f{fill:var(--acc);stroke:none}
+.nav svg text{fill:#c3c9d4;stroke:none;font:700 10px "Segoe UI",system-ui,sans-serif}
+.nav b{display:block;color:var(--text);font-weight:600;line-height:1.3;margin-bottom:1px}
+.nav div{color:var(--muted);line-height:1.35}
+#reset{width:100%;padding:8px;margin-top:16px}
+#status{position:absolute;left:16px;bottom:14px;font-size:12px;color:var(--muted);pointer-events:none}
+#err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:40px}
+#err>div{max-width:620px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px 26px}
+#err h3{margin:0 0 8px;color:var(--warn)}
+#err code{background:var(--panel2);padding:1px 5px;border-radius:3px}
+@media (max-width:760px){
+  #side{inset:auto 0 0 0;width:auto;height:42%;border-right:0;border-top:1px solid var(--line);padding:14px 16px 20px}
+  #stage{inset:0 0 42% 0}
+  .nav{display:none}
+}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/build/three.module.js","three/addons/":"./lib/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="side">
+  <h1 id="title">Vitrine</h1>
+  <p id="subtitle"></p>
+  <div id="choices"></div>
+  <h2>Moving around</h2>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="mouse" viewBox="0 0 38 30"><rect x="3" y="3" width="14" height="24" rx="7"/><path d="M10 3V11M3 11H17"/></symbol>
+  </svg>
+  <ul class="nav">
+    <li><svg viewBox="0 0 38 30"><path class="f" d="M10 3A7 7 0 0 0 3 10V11H10Z"/><use href="#mouse"/><path d="M21 6.5L24 4.5M21.5 10H25M21 13.5L24 15.5"/></svg>
+      <div><b>Left-click</b>Click on a spot to center on it.</div></li>
+    <li><svg viewBox="0 0 38 30"><path class="f" d="M10 3A7 7 0 0 0 3 10V11H10Z"/><use href="#mouse"/><text x="21" y="19.5">2×</text></svg>
+      <div><b>Double-click</b>Double-click a spot to zoom in close.</div></li>
+    <li><svg viewBox="0 0 38 30"><path class="f" d="M10 3A7 7 0 0 0 3 10V11H10Z"/><use href="#mouse"/><path d="M22 15A6 6 0 1 1 28 21M30.5 18.6L28 21L30.5 23.4"/></svg>
+      <div><b>Left-click &amp; drag</b>Hold the left button and move the mouse to turn around that spot.</div></li>
+    <li><svg viewBox="0 0 38 30"><use href="#mouse"/><rect class="f" x="8.5" y="5" width="3" height="5" rx="1.5"/><path d="M28 4.5V12M25 7.5L28 4.5L31 7.5M28 18V25.5M25 22.5L28 25.5L31 22.5"/></svg>
+      <div><b>Scroll wheel</b>Roll the wheel to zoom in and out.</div></li>
+    <li><svg viewBox="0 0 38 30"><path class="f" d="M10 3A7 7 0 0 1 17 10V11H10Z"/><use href="#mouse"/><path d="M28 7V23M20 15H36M25.5 9.5L28 7L30.5 9.5M25.5 20.5L28 23L30.5 20.5M22.5 12.5L20 15L22.5 17.5M33.5 12.5L36 15L33.5 17.5"/></svg>
+      <div><b>Right-click &amp; drag</b>Hold the right button and move the mouse to slide the view (or Shift + drag).</div></li>
+    <li><svg viewBox="0 0 38 30"><circle class="f" cx="19" cy="15" r="3.2"/><circle cx="19" cy="15" r="7" opacity=".7"/><circle cx="19" cy="15" r="11" opacity=".35"/></svg>
+      <div><b>Touch screen</b>Tap to center, drag to turn, pinch to zoom.</div></li>
+  </ul>
+  <button id="reset">Reset view</button>
+</div>
+<div id="stage">
+  <canvas id="c" tabindex="0"></canvas>
+  <div id="status">loading…</div>
+  <div id="err"><div><h3>The viewer needs to be opened through a web server</h3>
+    <p>Browsers block a page opened straight from disk from reading the FBX files next to it.</p>
+    <p>Double-click <code>start_viewer.bat</code> in this folder. It starts a small local web server and opens the viewer at <code>http://localhost:8765/viewer.html</code>.</p>
+    <p id="errmsg" style="color:var(--muted);font-size:12px"></p></div></div>
+</div>
+<script type="module" id="main">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+const $ = s => document.querySelector(s);
+// Where a file of the viewer folder is. In the single-file build (make_standalone.html) window.__asset
+// hands out the copy packed inside the page; served from a folder, it is the file itself.
+const packed = typeof window.__asset === 'function';
+const asset = n => packed ? window.__asset(n) : n;
+const fresh = n => packed ? asset(n) : n + '?t=' + Date.now();   // live folder: always the latest export
+const status = t => { $('#status').textContent = t; };
+let cfg;
+try { cfg = await (await fetch(fresh('config.json'), {cache: 'no-store'})).json(); }
+catch (e) { $('#err').style.display = 'flex'; $('#errmsg').textContent = String(e); throw e; }
+
+const text = (el, t) => { el.textContent = t || ''; };
+if (cfg.title) { text($('#title'), cfg.title); document.title = cfg.title; }
+text($('#subtitle'), cfg.subtitle);
+
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = cfg.exposure ?? 0.5;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(cfg.background || 0x0e1014);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 2000);
+scene.add(camera);                                     // the fill light rides on the camera
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.1;
+// fixed lighting: sky, sun, and a soft light along the view so the side in shadow is never black
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x20232a, 0.48));
+const sun = new THREE.DirectionalLight(0xfff2dd, 1.1); sun.position.set(7.98, 13.75, 6.01); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.48);
+fill.position.set(0, 0, 0); fill.target.position.set(0, 0, -1); camera.add(fill); camera.add(fill.target);
+const ENV = cfg.envIntensity ?? 1.27;                 // strength of the reflections of the environment HDR
+const matCache = new Map();
+
+if (cfg.environment) new RGBELoader().load(asset(cfg.environment), tex => {
+  tex.mapping = THREE.EquirectangularReflectionMapping; scene.environment = tex;
+}, undefined, () => {});
+
+// ground: disc + grid at finished grade; sized to the model once it has loaded
+const ground = new THREE.Group();
+const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 96), new THREE.MeshStandardMaterial({color: 0x15181e, roughness: 1, metalness: 0}));
+disc.rotation.x = -Math.PI / 2; ground.add(disc);
+let grid = null;
+scene.add(ground);
+function sizeGround(span) {
+  const step = Math.pow(10, Math.floor(Math.log10(Math.max(span, 0.01) / 2)));   // 1 m cells for a few metres, 10 cm for a small object
+  const cells = Math.max(10, Math.ceil(span * 2 / step));
+  const size = cells * step;
+  disc.scale.setScalar(size / 2);
+  if (grid) { ground.remove(grid); grid.geometry.dispose(); }
+  grid = new THREE.GridHelper(size, cells, 0x2c3342, 0x1f2430); grid.position.y = size * 0.0001; ground.add(grid);
+  controls.minDistance = span * 0.01; controls.maxDistance = span * 12;
+}
+
+// ---- materials: by material NAME, from config.json. Only the name has to survive the FBX export: colour, metalness,
+// roughness and the maps listed under "maps" come from the viewer folder, not from the FBX.
+const texLoader = new THREE.TextureLoader();
+function tex(file, srgb) {
+  let url; try { url = asset(file); } catch (e) { console.warn(e.message); return null; }
+  const t = texLoader.load(url);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  return t;
+}
+const mats = cfg.materials || {}, matKeys = Object.keys(mats), norm = n => n.toLowerCase().replace(/[^a-z0-9]/g, '');
+function lookup(name) {                  // exact; then ignoring case / punctuation; then the longest known name it starts with
+  if (mats[name]) return name;
+  const n = norm(name);
+  return matKeys.find(k => norm(k) === n) || matKeys.filter(k => n.startsWith(norm(k))).sort((a, b) => b.length - a.length)[0];
+}
+function material(src) {
+  const name = (src && src.name || '').replace(/\.\d+$/, '');
+  if (matCache.has(name)) return matCache.get(name);
+  const d = mats[lookup(name)];
+  let m;
+  if (d) {
+    m = new THREE.MeshStandardMaterial({metalness: d.metalness ?? 0, roughness: d.roughness ?? 0.5});
+    if (d.color) m.color.setRGB(d.color[0], d.color[1], d.color[2], THREE.LinearSRGBColorSpace);
+    if (d.maps) {
+      if (d.maps.color && (m.map = tex(d.maps.color, true))) m.color.setRGB(1, 1, 1);
+      if (d.maps.roughness && (m.roughnessMap = tex(d.maps.roughness, false))) m.roughness = 1;
+    }
+    if (d.emissive) { m.emissive = new THREE.Color().setRGB(d.emissive[0], d.emissive[1], d.emissive[2], THREE.LinearSRGBColorSpace); m.emissiveIntensity = d.emissiveIntensity ?? 1; }
+    if (d.opacity != null && d.opacity < 1) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = false; }
+  } else {           // unknown name: keep the FBX colour / texture, make it PBR
+    console.warn('material not in config.json:', name);
+    m = new THREE.MeshStandardMaterial({color: src && src.color ? src.color.clone() : new THREE.Color(0.7, 0.7, 0.7), map: src && src.map || null,
+      metalness: 0.1, roughness: 0.6});
+  }
+  m.name = name; m.side = THREE.DoubleSide; m.envMapIntensity = ENV;
+  matCache.set(name, m);
+  return m;
+}
+const loader = new FBXLoader();
+const templates = new Map();
+function template(key) {
+  if (!templates.has(key)) {
+    const p = cfg.parts[key];
+    templates.set(key, Promise.resolve().then(() => loader.loadAsync(fresh('parts/' + p.file))).then(o => {
+      o.traverse(n => { if (n.isMesh) n.material = Array.isArray(n.material) ? n.material.map(material) : material(n.material); });
+      return o;
+    }).catch(e => {                                    // an optional part that is not there is simply left out
+      if (!p.optional) { console.error('part failed', key, e); status('could not load parts/' + p.file); }
+      return new THREE.Group();
+    }));
+  }
+  return templates.get(key);
+}
+// metres per FBX unit: a 'scale' in config.json wins; otherwise the unit the FBX says it is in
+// (3ds Max / Maya / Blender write it: mm, cm, inches...); FBX files without one are taken as metres x unitScale.
+function partScale(key, obj) {
+  const s = cfg.parts[key].scale;
+  if (s != null) return s;
+  const f = obj.userData.unitScaleFactor;            // centimetres per unit
+  return f ? f / 100 : (cfg.unitScale ?? 1);
+}
+
+// ---- the sidebar: one row of buttons per entry in "choices"
+const choices = cfg.choices || [];
+const sel = {};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+for (const c of choices) {
+  sel[c.id] = c.default ?? c.options[0].id;
+  const h = document.createElement('h2'); h.textContent = c.label || c.id;
+  const row = document.createElement('div'); row.className = 'seg'; row.dataset.choice = c.id;
+  row.innerHTML = c.options.map(o => `<button data-v="${esc(o.id)}">${esc(o.label || o.id)}${o.note ? `<small>${esc(o.note)}</small>` : ''}</button>`).join('');
+  $('#choices').append(h, row);
+}
+
+// ---- the model: the parts of every chosen option + the parts under "always", all at the origin (one shared frame)
+const grade = cfg.grade ?? 0;
+let model = null, want = null, sized = false;
+function wanted() {
+  const keys = [];
+  for (const c of choices) for (const k of (c.options.find(o => o.id === sel[c.id]) || {}).parts || []) keys.push(k);
+  keys.push(...(cfg.always || []));
+  return [...new Set(keys)].filter(k => cfg.parts[k]);
+}
+async function show(refit) {
+  const keys = wanted(), ask = want = keys.join();
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', sel[b.parentNode.dataset.choice] === b.dataset.v));
+  status('loading…');
+  const tpl = await Promise.all(keys.map(template));
+  if (want !== ask) return;                          // another choice was made while this one loaded
+  const g = new THREE.Group();
+  keys.forEach((k, i) => {
+    const w = new THREE.Group();
+    w.add(tpl[i].clone(true));
+    w.scale.setScalar(partScale(k, tpl[i]));
+    w.userData.part = w.name = k;
+    g.add(w);
+  });
+  if (model) scene.remove(model);
+  model = g; scene.add(g);
+  ground.position.y = grade;
+  if (!sized) {
+    const s = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
+    sizeGround(Math.max(s.x, s.y, s.z, 0.01)); sized = true;
+  }
+  if (refit === 'now') snap(home());
+  else if (refit) flyTo(home(camera.position.clone().sub(controls.target)));
+  status('');
+}
+function pick(choice, v) {               // a choice marked "reframe" re-frames the view; others leave the camera alone
+  if (sel[choice] === v) return;
+  sel[choice] = v;
+  show(!!(choices.find(c => c.id === choice) || {}).reframe);
+}
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => pick(b.parentNode.dataset.choice, b.dataset.v));
+
+// ---- camera
+// Every camera move is target + direction + distance. Clicks and buttons fly there in a short eased move;
+// the wheel eases the distance towards a goal, a fixed ratio per notch, so zooming feels the same at any range.
+const ISO = new THREE.Vector3(1, 0.22, 1.25).normalize();
+function home(dir) {                       // whole model framed from direction dir
+  const b = new THREE.Box3();
+  model.children.filter(w => w.visible).forEach(w => b.expandByObject(w));
+  if (b.isEmpty()) b.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1));
+  const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+  const d = (dir || ISO).clone().normalize();
+  const right = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
+  const horiz = Math.abs(right.x) * s.x + Math.abs(right.z) * s.z;
+  const vert = s.y * Math.max(0.25, Math.sqrt(1 - d.y * d.y)) + Math.hypot(s.x, s.z) * Math.abs(d.y);
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const dist = Math.max(vert / (2 * t), horiz / (2 * t * camera.aspect)) * 1.12 + Math.hypot(s.x, s.z) / 2;
+  return {target: c, dir: d, dist};
+}
+const nav = {tween: null, zoom: null};
+const offset = () => camera.position.clone().sub(controls.target);
+function snap(v) {
+  nav.tween = nav.zoom = null;
+  controls.target.copy(v.target); camera.position.copy(v.target).addScaledVector(v.dir, v.dist); controls.update();
+}
+function flyTo(v, dur = 0.75) {
+  const o = offset();
+  nav.zoom = null;
+  nav.tween = {t0: performance.now(), dur: dur * 1000, t: [controls.target.clone(), v.target.clone()],
+    dir: [o.clone().normalize(), (v.dir || o).clone().normalize()], dist: [o.length(), v.dist ?? o.length()]};
+}
+function zoomBy(factor) {
+  if (nav.tween) { nav.tween.dist[1] = THREE.MathUtils.clamp(nav.tween.dist[1] * factor, controls.minDistance, controls.maxDistance); return; }
+  nav.zoom = THREE.MathUtils.clamp((nav.zoom ?? offset().length()) * factor, controls.minDistance, controls.maxDistance);
+}
+const ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const _q = new THREE.Quaternion(), _q0 = new THREE.Quaternion();
+let last = performance.now();
+function stepCamera(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (nav.tween) {
+    const w = nav.tween, k = ease(Math.min(1, (now - w.t0) / w.dur));
+    controls.target.lerpVectors(w.t[0], w.t[1], k);
+    _q.setFromUnitVectors(w.dir[0], w.dir[1]); _q0.identity().slerp(_q, k);
+    const d = w.dir[0].clone().applyQuaternion(_q0);
+    const dist = Math.exp(THREE.MathUtils.lerp(Math.log(w.dist[0]), Math.log(w.dist[1]), k));
+    camera.position.copy(controls.target).addScaledVector(d, dist);
+    if (k >= 1) nav.tween = null;
+  } else if (nav.zoom != null) {
+    const o = offset(), d0 = o.length();
+    const d1 = Math.exp(THREE.MathUtils.lerp(Math.log(d0), Math.log(nav.zoom), 1 - Math.exp(-dt * 10)));
+    camera.position.copy(controls.target).addScaledVector(o.normalize(), d1);
+    if (Math.abs(Math.log(d1 / nav.zoom)) < 0.002) nav.zoom = null;
+  }
+  // clip planes follow the distance, so close-ups of small details are never cut off
+  const dist = offset().length();
+  const near = Math.max(0.0005, dist / 60), far = Math.max(200, dist * 40);
+  if (Math.abs(near - camera.near) > camera.near * 0.05 || far !== camera.far) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
+}
+// a dragged or pinched move by the user stops any move in progress
+controls.addEventListener('start', () => { nav.tween = null; nav.zoom = null; });
+
+// wheel: taken before OrbitControls sees it (touch pinch stays with OrbitControls)
+$('#stage').addEventListener('wheel', e => {
+  if (e.target !== canvas) return;
+  e.preventDefault(); e.stopPropagation();
+  let dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
+  if (e.ctrlKey) dy *= 4;                              // trackpad pinch arrives as ctrl + small wheel steps
+  zoomBy(Math.exp(THREE.MathUtils.clamp(dy, -250, 250) * 0.0022));
+}, {capture: true, passive: false});
+
+// click: centre on the spot under the pointer; double-click: same, and closer
+const ray = new THREE.Raycaster();
+function hitAt(e) {
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  return ray.intersectObjects([model, disc], true).find(h => shown(h.object));
+}
+const marker = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({color: 0x7fb0ff, transparent: true, depthTest: false}));
+marker.renderOrder = 10; marker.visible = false; scene.add(marker);
+let markT = 0;
+function centreOn(e, closer) {
+  const h = hitAt(e); if (!h) return;
+  const d = offset().length();
+  flyTo({target: h.point, dist: closer ? Math.max(controls.minDistance * 5, d / 4) : d}, closer ? 0.9 : 0.7);
+  marker.position.copy(h.point); markT = performance.now();
+}
+let down = null;
+canvas.addEventListener('pointerdown', e => { down = e.isPrimary && e.button === 0 ? {x: e.clientX, y: e.clientY, t: performance.now()} : null; });
+canvas.addEventListener('pointerup', e => {
+  if (down && e.isPrimary && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && performance.now() - down.t < 500) centreOn(e, false);
+  down = null;
+});
+canvas.addEventListener('dblclick', e => centreOn(e, true));
+$('#reset').onclick = () => flyTo(home());
+
+function resize() {
+  const r = $('#stage').getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(now => {
+  stepCamera(now);
+  controls.update();
+  const age = (now - markT) / 1000;
+  marker.visible = markT > 0 && age < 1.4;
+  if (marker.visible) { marker.scale.setScalar(offset().length() * 0.006); marker.material.opacity = 0.9 * (1 - age / 1.4); }
+  renderer.render(scene, camera);
+});
+window.__viewer = {scene, camera, controls, cfg, get model() { return model; }, sel, show, pick, THREE, get nav() { return nav; }};
+await show('now');
+window.__ready = true;
+</script>
+</body>
+</html>
